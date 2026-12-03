@@ -15,4 +15,6 @@ export const config = {
   confirmSecret: required('CONFIRM_SECRET'),
   port: Number(process.env.PORT ?? 3002),
   rateLimitPerMinute: Number(process.env.RATE_LIMIT_PER_MINUTE ?? 60),
+  proposalsPerHour: Number(process.env.PROPOSALS_PER_HOUR ?? 20),
+  cacheTtlSeconds: Number(process.env.CACHE_TTL_SECONDS ?? 300),
 };

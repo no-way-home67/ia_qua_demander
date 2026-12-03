@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { wakeApi } from './api.js';
 import { config } from './config.js';
 import { createServer } from './server.js';
 
@@ -26,6 +27,11 @@ app.get('/', (_req, res) => {
   res.json({ name: 'musee-reussites-humanite', mcp: '/mcp' });
 });
 
+app.get('/health', async (_req, res) => {
+  const api = await wakeApi().catch(() => false);
+  res.status(api ? 200 : 503).json({ mcp: 'ok', api: api ? 'ok' : 'unreachable' });
+});
+
 app.post('/mcp', limiter, authenticate, async (req, res) => {
   const server = createServer();
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
@@ -43,4 +49,5 @@ app.all('/mcp', (_req, res) => {
 
 app.listen(config.port, () => {
   console.log(`MCP server listening on port ${config.port}`);
+  wakeApi().catch(() => {});
 });

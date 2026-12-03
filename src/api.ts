@@ -49,18 +49,35 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+const cache = new Map<string, { expiresAt: number; value: Promise<unknown> }>();
+
+function cached<T>(path: string): Promise<T> {
+  const hit = cache.get(path);
+  if (hit && hit.expiresAt > Date.now()) return hit.value as Promise<T>;
+
+  const value = request<T>(path);
+  cache.set(path, { expiresAt: Date.now() + config.cacheTtlSeconds * 1000, value });
+  value.catch(() => cache.delete(path));
+  return value;
+}
+
+export async function wakeApi() {
+  const res = await fetch(`${config.apiUrl}/rooms`, { signal: AbortSignal.timeout(60_000) });
+  return res.ok;
+}
+
 export const api = {
-  rooms: () => request<Room[]>('/rooms'),
+  rooms: () => cached<Room[]>('/rooms'),
   exhibits: (params: { q?: string; room?: string; year?: number }) => {
     const query = new URLSearchParams();
     if (params.q) query.set('q', params.q);
     if (params.room) query.set('room', params.room);
     if (params.year) query.set('year', String(params.year));
-    return request<Exhibit[]>(`/exhibits?${query}`);
+    return cached<Exhibit[]>(`/exhibits?${query}`);
   },
-  exhibit: (slug: string) => request<Exhibit>(`/exhibits/${slug}`),
-  tours: () => request<Tour[]>('/tours'),
-  tour: (slug: string) => request<TourWithSteps>(`/tours/${slug}`),
+  exhibit: (slug: string) => cached<Exhibit>(`/exhibits/${slug}`),
+  tours: () => cached<Tour[]>('/tours'),
+  tour: (slug: string) => cached<TourWithSteps>(`/tours/${slug}`),
   propose: (body: { title: string; year: number; description: string }) =>
     request<Proposal>('/proposals', { method: 'POST', body: JSON.stringify(body) }),
 };
