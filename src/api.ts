@@ -1,0 +1,72 @@
+import { config } from './config.js';
+
+export type Room = {
+  slug: string;
+  name: string;
+  description: string;
+  activityUrl: string | null;
+  activityLabel: string | null;
+};
+
+export type Exhibit = {
+  slug: string;
+  title: string;
+  year: number;
+  summary: string;
+  story: string;
+  inventor: string;
+  room?: Room;
+};
+
+export type Tour = {
+  slug: string;
+  title: string;
+  intro: string;
+};
+
+export type TourWithSteps = Tour & {
+  steps: { order: number; guideText: string; exhibit: Exhibit }[];
+};
+
+export type Proposal = {
+  id: number;
+  title: string;
+  year: number;
+  description: string;
+  status: string;
+};
+
+export class NotFoundError extends Error {}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${config.apiUrl}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (res.status === 404) throw new NotFoundError(path);
+  if (!res.ok) throw new Error(`API error ${res.status} on ${path}`);
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  rooms: () => request<Room[]>('/rooms'),
+  exhibits: (params: { q?: string; room?: string; year?: number }) => {
+    const query = new URLSearchParams();
+    if (params.q) query.set('q', params.q);
+    if (params.room) query.set('room', params.room);
+    if (params.year) query.set('year', String(params.year));
+    return request<Exhibit[]>(`/exhibits?${query}`);
+  },
+  exhibit: (slug: string) => request<Exhibit>(`/exhibits/${slug}`),
+  tours: () => request<Tour[]>('/tours'),
+  tour: (slug: string) => request<TourWithSteps>(`/tours/${slug}`),
+  propose: (body: { title: string; year: number; description: string }) =>
+    request<Proposal>('/proposals', { method: 'POST', body: JSON.stringify(body) }),
+};
+
+export const pageUrl = {
+  room: (slug: string) => `${config.siteUrl}/rooms/${slug}`,
+  exhibit: (slug: string) => `${config.siteUrl}/exhibits/${slug}`,
+  tour: (slug: string) => `${config.siteUrl}/tours/${slug}`,
+};
