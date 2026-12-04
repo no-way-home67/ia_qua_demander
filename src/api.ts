@@ -34,6 +34,7 @@ export type Proposal = {
   year: number;
   description: string;
   status: string;
+  createdAt: string;
 };
 
 export class NotFoundError extends Error {}
@@ -88,6 +89,7 @@ export const api = {
   exhibit: (slug: string) => cached<Exhibit>(`/exhibits/${slug}`),
   tours: () => cached<Tour[]>('/tours'),
   tour: (slug: string) => cached<TourWithSteps>(`/tours/${slug}`),
+  proposals: () => request<Proposal[]>('/proposals'),
   propose: (body: { title: string; year: number; description: string }) =>
     request<Proposal>('/proposals', { method: 'POST', body: JSON.stringify(body) }),
 };

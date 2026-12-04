@@ -10,7 +10,7 @@ Quand c'est utile, donnez le lien vers la page du musée pour que l'utilisateur 
 
 export function createServer() {
   const server = new McpServer(
-    { name: 'musee-reussites-humanite', version: '1.1.0' },
+    { name: 'musee-reussites-humanite', version: '1.2.0' },
     { instructions: INSTRUCTIONS },
   );
 

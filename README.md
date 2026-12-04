@@ -4,7 +4,7 @@ Défi « IA qu'à demander », Nuit de l'Info 2026.
 
 Ce serveur MCP permet à un assistant IA (Claude, ou tout autre client MCP) de visiter le **Musée des réussites de l'Humanité (2006 → 2046)**, le site que nous avons réalisé pour le sujet national. Il ne s'agit pas d'une démo séparée : chaque outil appelle l'API réelle du musée, et une proposition envoyée par l'IA arrive dans la même base que celles du formulaire du site.
 
-- Site du musée : https://nuit-musee-ruby.vercel.app
+- Site du musée : https://nuit-musee-ruby.vercel.app (page de présentation du serveur : https://nuit-musee-ruby.vercel.app/ia)
 - API du musée : https://nuit-musee.onrender.com
 - Serveur MCP (HTTP) : `https://ia-qua-demander.onrender.com/mcp`
 - État du service : https://ia-qua-demander.onrender.com/health
@@ -19,6 +19,7 @@ Ce serveur MCP permet à un assistant IA (Claude, ou tout autre client MCP) de v
 | `list_tours` | lecture | Liste les visites guidées |
 | `start_guided_tour` | lecture | Lance une visite guidée, étape par étape, avec le texte du guide |
 | `travel_to_year` | lecture | Machine à voyager dans le temps : ce que l'Humanité a accompli une année donnée (ou l'année la plus proche) |
+| `list_proposals` | lecture | Lit les dernières réussites proposées par les visiteurs, depuis le site ou depuis une IA |
 | `propose_exhibit` | **action** | Propose une nouvelle réussite aux conservateurs, avec confirmation obligatoire |
 
 Chaque résultat contient un lien vers la page correspondante du musée, pour que l'utilisateur puisse passer de la conversation à la visite.
@@ -50,6 +51,7 @@ Les arguments sont **autocomplétés** : en tapant la salle ou la visite, le cli
 - « Emmène-moi en 2033. Qu'est-ce que l'Humanité a réussi cette année-là ? »
 - « Fais-moi la visite guidée des héros inattendus. »
 - « Quelles découvertes de la salle Santé ont un prix Nobel ? »
+- « Qu'ont proposé les derniers visiteurs du musée ? »
 - « Je veux proposer une réussite au musée : la première ville sans voiture, en 2032. »
 
 ## Sécurité
@@ -98,7 +100,7 @@ Dans `claude_desktop_config.json` (menu Paramètres → Développeur → Modifie
 }
 ```
 
-Redémarrez Claude Desktop : les 7 outils, les 3 prompts et les ressources du musée apparaissent.
+Redémarrez Claude Desktop : les 8 outils, les 3 prompts et les ressources du musée apparaissent.
 
 ### VS Code (GitHub Copilot, mode agent)
 

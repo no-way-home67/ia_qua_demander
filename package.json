@@ -1,6 +1,6 @@
 {
   "name": "ia-qua-demander",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Serveur MCP du Musée des réussites de l'Humanité",
   "main": "dist/index.js",
   "scripts": {
