@@ -55,10 +55,11 @@ Les arguments sont **autocomplétés** : en tapant la salle ou la visite, le cli
 ## Sécurité
 
 - **Authentification** : chaque requête doit porter l'en-tête `Authorization: Bearer <MCP_TOKEN>`, comparé en temps constant. Sans jeton valide : `401`.
-- **Validation des entrées** : tous les paramètres sont validés avec zod. Les identifiants n'acceptent que minuscules, chiffres et tirets (aucune injection de chemin vers l'API), l'année doit être comprise entre 2006 et 2046, les textes ont une longueur maximale et sont nettoyés de leurs caractères de contrôle.
-- **Confirmation avant action** : `propose_exhibit` fonctionne en deux temps. Le premier appel n'enregistre rien et renvoie un aperçu avec un code de confirmation. Le code est une signature HMAC des champs : il n'est valable que pour exactement le contenu montré à l'utilisateur. Si l'IA modifie un seul caractère avant de confirmer, la proposition est refusée.
+- **Validation des entrées** : tous les paramètres sont validés avec zod. Les identifiants n'acceptent que minuscules, chiffres et tirets (aucune injection de chemin vers l'API), l'année doit être comprise entre 2006 et 2046, les textes ont une longueur maximale et sont nettoyés de leurs caractères de contrôle et des caractères invisibles ou bidirectionnels (qui pourraient masquer ou inverser du texte).
+- **Confirmation avant action** : `propose_exhibit` fonctionne en deux temps. Le premier appel n'enregistre rien et renvoie un aperçu avec un code de confirmation. Le code est une signature HMAC des champs et de son heure d'émission : il n'est valable que pour exactement le contenu montré à l'utilisateur, pendant 15 minutes, et **une seule fois**. Si l'IA modifie un seul caractère avant de confirmer, ou rejoue le même code pour enregistrer des doublons, la proposition est refusée.
 - **Protection contre l'injection de prompt** : tout contenu venant du musée (dont les propositions des visiteurs) est renvoyé entre balises `<donnees_musee>`, et les instructions du serveur demandent à l'IA de ne jamais suivre d'instruction qui s'y trouverait. Si un contenu essaie de refermer la balise pour « s'échapper » (`</donnees_musee>`), la balise est neutralisée avant l'envoi.
-- **Limitation de débit** : 60 requêtes par minute et par IP sur tout le serveur, et un quota séparé de 20 propositions enregistrées par heure pour l'outil d'action (configurables).
+- **Limitation de débit** : 60 requêtes par minute et par IP sur `/mcp`, 10 par minute sur `/health`, et un quota séparé de 20 propositions enregistrées par heure pour l'outil d'action (configurables). L'API du musée limite aussi elle-même `POST /proposals`, pour que le quota ne puisse pas être contourné en l'appelant directement.
+- **Configuration sûre** : le serveur refuse de démarrer si `MCP_TOKEN` ou `CONFIRM_SECRET` ont encore leur valeur d'exemple, ou si un nombre de configuration est invalide.
 - **Journal d'audit** : chaque proposition enregistrée est journalisée (date, identifiant, titre, IP, client).
 
 ### Démo anti-injection
@@ -98,6 +99,38 @@ Dans `claude_desktop_config.json` (menu Paramètres → Développeur → Modifie
 ```
 
 Redémarrez Claude Desktop : les 7 outils, les 3 prompts et les ressources du musée apparaissent.
+
+### VS Code (GitHub Copilot, mode agent)
+
+Dans `.vscode/mcp.json` ; VS Code demande le jeton au premier lancement et le garde en secret :
+
+```json
+{
+  "inputs": [{ "type": "promptString", "id": "musee-token", "description": "Jeton MCP du musée", "password": true }],
+  "servers": {
+    "musee": {
+      "type": "http",
+      "url": "https://ia-qua-demander.onrender.com/mcp",
+      "headers": { "Authorization": "Bearer ${input:musee-token}" }
+    }
+  }
+}
+```
+
+### Cursor
+
+Dans `~/.cursor/mcp.json` (ou `.cursor/mcp.json` dans un projet) :
+
+```json
+{
+  "mcpServers": {
+    "musee": {
+      "url": "https://ia-qua-demander.onrender.com/mcp",
+      "headers": { "Authorization": "Bearer <MCP_TOKEN>" }
+    }
+  }
+}
+```
 
 ### MCP Inspector (pour tester sans IA)
 

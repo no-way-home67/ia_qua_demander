@@ -21,11 +21,23 @@ function proposalQuotaReached() {
   return createdAt.length >= config.proposalsPerHour;
 }
 
-function confirmationCode(proposal: { title: string; year: number; description: string }) {
+type ProposalFields = { title: string; year: number; description: string };
+
+// A confirmation code is "<issuedAt base36>-<HMAC>": it is bound to the exact fields shown in the preview,
+// expires after CODE_TTL_MS and can be used only once, so a confirmed proposal cannot be replayed.
+const CODE_TTL_MS = 15 * 60_000;
+const usedCodes = new Map<string, number>();
+
+function sign(issuedAt: string, proposal: ProposalFields) {
   return createHmac('sha256', config.confirmSecret)
-    .update(JSON.stringify([proposal.title, proposal.year, proposal.description]))
+    .update(JSON.stringify([issuedAt, proposal.title, proposal.year, proposal.description]))
     .digest('hex')
-    .slice(0, 12);
+    .slice(0, 16);
+}
+
+function issueCode(proposal: ProposalFields) {
+  const issuedAt = Date.now().toString(36);
+  return `${issuedAt}-${sign(issuedAt, proposal)}`;
 }
 
 function sameCode(a: string, b: string) {
@@ -33,6 +45,27 @@ function sameCode(a: string, b: string) {
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
 }
+
+function checkCode(code: string, proposal: ProposalFields): 'ok' | 'invalid' | 'expired' | 'used' {
+  const now = Date.now();
+  for (const [used, expiresAt] of usedCodes) if (expiresAt <= now) usedCodes.delete(used);
+
+  const [issuedAt, signature, ...rest] = code.split('-');
+  if (!issuedAt || !signature || rest.length > 0) return 'invalid';
+  if (!sameCode(signature, sign(issuedAt, proposal))) return 'invalid';
+
+  const issued = parseInt(issuedAt, 36);
+  if (!Number.isFinite(issued) || issued > now + 60_000 || now - issued > CODE_TTL_MS) return 'expired';
+  if (usedCodes.has(code)) return 'used';
+  return 'ok';
+}
+
+const codeErrors = {
+  invalid:
+    "Code de confirmation invalide, ou les champs ont changé depuis l'aperçu. Refaites un appel sans confirmationCode pour obtenir un nouvel aperçu.",
+  expired: 'Code de confirmation expiré (valable 15 minutes). Refaites un appel sans confirmationCode pour obtenir un nouvel aperçu.',
+  used: 'Cette proposition a déjà été enregistrée avec ce code. Un code ne sert qu’une fois : pour une nouvelle proposition, refaites un appel sans confirmationCode.',
+} as const;
 
 export function registerTools(server: McpServer) {
   server.registerTool(
@@ -202,7 +235,7 @@ export function registerTools(server: McpServer) {
     {
       title: 'Proposer une réussite au musée',
       description:
-        "Propose une nouvelle réussite humaine (2006–2046) aux conservateurs du musée. Fonctionne en deux temps. 1) Appel sans confirmationCode : rien n'est enregistré, l'outil renvoie un aperçu et un code. 2) Après avoir montré l'aperçu à l'utilisateur et obtenu son accord explicite, rappelez l'outil avec exactement les mêmes champs et le confirmationCode reçu pour enregistrer la proposition.",
+        "Propose une nouvelle réussite humaine (2006–2046) aux conservateurs du musée. Fonctionne en deux temps. 1) Appel sans confirmationCode : rien n'est enregistré, l'outil renvoie un aperçu et un code. 2) Après avoir montré l'aperçu à l'utilisateur et obtenu son accord explicite, rappelez l'outil avec exactement les mêmes champs et le confirmationCode reçu pour enregistrer la proposition. Le code est valable 15 minutes et ne sert qu'une fois.",
       inputSchema: {
         title: z.string().min(1).max(120).describe('Nom de la réussite'),
         year: year.describe('Année de la réussite, entre 2006 et 2046'),
@@ -224,24 +257,30 @@ export function registerTools(server: McpServer) {
           return fail('Le titre et la description ne peuvent pas être vides.');
         }
 
-        const expected = confirmationCode(proposal);
-
         if (!code) {
+          const issued = issueCode(proposal);
           return data(
-            `Aperçu de la proposition, rien n'est encore enregistré. Montrez-le à l'utilisateur et demandez-lui de confirmer. S'il accepte, rappelez propose_exhibit avec les mêmes champs et confirmationCode="${expected}".`,
-            { status: 'preview', proposal, confirmationCode: expected },
+            `Aperçu de la proposition, rien n'est encore enregistré. Montrez-le à l'utilisateur et demandez-lui de confirmer. S'il accepte, rappelez propose_exhibit avec les mêmes champs et confirmationCode="${issued}" (valable 15 minutes, une seule fois).`,
+            { status: 'preview', proposal, confirmationCode: issued },
           );
         }
 
-        if (!sameCode(code, expected)) {
-          return fail("Code de confirmation invalide, ou les champs ont changé depuis l'aperçu. Refaites un appel sans confirmationCode pour obtenir un nouvel aperçu.");
-        }
+        const check = checkCode(code, proposal);
+        if (check !== 'ok') return fail(codeErrors[check]);
 
         if (proposalQuotaReached()) {
           return fail("Le musée a reçu beaucoup de propositions cette heure-ci. Réessayez plus tard.");
         }
 
-        const created = await api.propose(proposal);
+        // Burn the code before the API call so two concurrent confirmations cannot both go through.
+        usedCodes.set(code, Date.now() + CODE_TTL_MS);
+        let created;
+        try {
+          created = await api.propose(proposal);
+        } catch (error) {
+          usedCodes.delete(code);
+          throw error;
+        }
         createdAt.push(Date.now());
 
         const headers = extra.requestInfo?.headers ?? {};

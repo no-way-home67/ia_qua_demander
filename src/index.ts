@@ -22,12 +22,14 @@ function authenticate(req: Request, res: Response, next: NextFunction) {
 }
 
 const limiter = rateLimit({ windowMs: 60_000, limit: config.rateLimitPerMinute });
+// /health is public and each call hits the museum API, so it gets its own small budget.
+const healthLimiter = rateLimit({ windowMs: 60_000, limit: 10 });
 
 app.get('/', (_req, res) => {
   res.json({ name: 'musee-reussites-humanite', mcp: '/mcp' });
 });
 
-app.get('/health', async (_req, res) => {
+app.get('/health', healthLimiter, async (_req, res) => {
   const api = await wakeApi().catch(() => false);
   res.status(api ? 200 : 503).json({ mcp: 'ok', api: api ? 'ok' : 'unreachable' });
 });
@@ -39,8 +41,15 @@ app.post('/mcp', limiter, authenticate, async (req, res) => {
     transport.close();
     server.close();
   });
-  await server.connect(transport);
-  await transport.handleRequest(req, res, req.body);
+  try {
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+  } catch (error) {
+    console.error('MCP request failed', error);
+    if (!res.headersSent) {
+      res.status(500).json({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal server error' }, id: null });
+    }
+  }
 });
 
 app.all('/mcp', (_req, res) => {

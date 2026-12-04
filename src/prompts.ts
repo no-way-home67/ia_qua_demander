@@ -2,6 +2,7 @@ import { completable } from '@modelcontextprotocol/sdk/server/completable.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { api } from './api.js';
+import { slug } from './format.js';
 
 async function suggest(load: () => Promise<{ slug: string }[]>, value: string | undefined) {
   try {
@@ -23,7 +24,7 @@ export function registerPrompts(server: McpServer) {
       title: 'Visite guidée du musée',
       description: 'Lance une visite guidée interactive, une étape à la fois.',
       argsSchema: {
-        visite: completable(z.string().optional().describe('Identifiant de la visite (facultatif)'), (value) =>
+        visite: completable(slug.optional().describe('Identifiant de la visite (facultatif)'), (value) =>
           suggest(api.tours, value),
         ),
       },
@@ -43,7 +44,7 @@ Après chaque étape, attends que je dise « suivant » ou que je pose une quest
       title: 'Quiz du musée',
       description: 'Un quiz de 5 questions sur les expositions, avec correction et liens vers le musée.',
       argsSchema: {
-        salle: completable(z.string().optional().describe('Identifiant de la salle à réviser (facultatif)'), (value) =>
+        salle: completable(slug.optional().describe('Identifiant de la salle à réviser (facultatif)'), (value) =>
           suggest(api.rooms, value),
         ),
       },
@@ -62,7 +63,7 @@ Pose une seule question à la fois et attends ma réponse. Corrige-moi avec une 
       title: 'Voyage dans le temps',
       description: "Un voyage dans le temps vers une année entre 2006 et 2046, raconté comme un récit.",
       argsSchema: {
-        annee: z.string().regex(/^(20[0-3]\d|204[0-6])$/, 'Une année entre 2006 et 2046').describe('Année de destination, entre 2006 et 2046'),
+        annee: z.string().regex(/^(200[6-9]|20[1-3]\d|204[0-6])$/, 'Une année entre 2006 et 2046').describe('Année de destination, entre 2006 et 2046'),
       },
     },
     ({ annee }) =>

@@ -49,15 +49,26 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+// Bounded: every distinct search query is a new key, so without a cap a client could grow it until the process runs out of memory.
+const MAX_CACHE_ENTRIES = 200;
 const cache = new Map<string, { expiresAt: number; value: Promise<unknown> }>();
 
 function cached<T>(path: string): Promise<T> {
+  const now = Date.now();
   const hit = cache.get(path);
-  if (hit && hit.expiresAt > Date.now()) return hit.value as Promise<T>;
+  if (hit && hit.expiresAt > now) return hit.value as Promise<T>;
+  cache.delete(path);
+
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    for (const [key, entry] of cache) if (entry.expiresAt <= now) cache.delete(key);
+    while (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
+  }
 
   const value = request<T>(path);
-  cache.set(path, { expiresAt: Date.now() + config.cacheTtlSeconds * 1000, value });
-  value.catch(() => cache.delete(path));
+  cache.set(path, { expiresAt: now + config.cacheTtlSeconds * 1000, value });
+  value.catch(() => {
+    if (cache.get(path)?.value === value) cache.delete(path);
+  });
   return value;
 }
 
