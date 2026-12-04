@@ -12,17 +12,18 @@ const EXAMPLE_VALUES = new Set(['change-me', 'change-me-too']);
 
 function secret(name: string): string {
   const value = required(name);
-  if (EXAMPLE_VALUES.has(value)) throw new Error(`${name} still has its .env.example value: set a long random secret`);
+  if (EXAMPLE_VALUES.has(value))
+    throw new Error(`${name} still has its .env.example value: set a long random secret`);
   if (value.length < 16) console.warn(`${name} is shorter than 16 characters: use a long random value`);
   return value;
 }
 
-// `Number(x ?? d)` turns '' into 0 and 'abc' into NaN (a NaN quota disables the limit), so parse strictly.
 function positiveNumber(name: string, fallback: number): number {
   const raw = process.env[name]?.trim();
   if (!raw) return fallback;
   const value = Number(raw);
-  if (!Number.isFinite(value) || value <= 0) throw new Error(`${name} must be a positive number, got "${raw}"`);
+  if (!Number.isFinite(value) || value <= 0)
+    throw new Error(`${name} must be a positive number, got "${raw}"`);
   return value;
 }
 

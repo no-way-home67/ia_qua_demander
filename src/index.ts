@@ -22,7 +22,6 @@ function authenticate(req: Request, res: Response, next: NextFunction) {
 }
 
 const limiter = rateLimit({ windowMs: 60_000, limit: config.rateLimitPerMinute });
-// /health is public and each call hits the museum API, so it gets its own small budget.
 const healthLimiter = rateLimit({ windowMs: 60_000, limit: 10 });
 
 app.get('/', (_req, res) => {

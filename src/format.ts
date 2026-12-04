@@ -33,7 +33,6 @@ export function exhibitCard(exhibit: Exhibit) {
 export function clean(text: string) {
   return text
     .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
-    // Invisible and bidirectional formatting characters can hide or reorder text shown to the curators.
     .replace(/[​‎‏‪-‮⁠⁦-⁩﻿]/g, '')
     .replace(/\s+/g, ' ')
     .trim();

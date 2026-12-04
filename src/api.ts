@@ -49,7 +49,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-// Bounded: every distinct search query is a new key, so without a cap a client could grow it until the process runs out of memory.
 const MAX_CACHE_ENTRIES = 200;
 const cache = new Map<string, { expiresAt: number; value: Promise<unknown> }>();
 
